@@ -3,6 +3,8 @@ import * as SplashScreen from "expo-splash-screen";
 import {
   StyleSheet,
   View,
+  Text,
+  Pressable,
   BackHandler,
   Platform,
   Share,
@@ -16,6 +18,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Keep splash screen visible until app is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function isConnectionError(errorCode, errorDesc) {
+  const description = String(errorDesc || "").toUpperCase();
+  if (
+    description.includes("ERR_INTERNET_DISCONNECTED") ||
+    description.includes("ERR_NETWORK") ||
+    description.includes("ERR_NAME_NOT_RESOLVED") ||
+    description.includes("ERR_ADDRESS_UNREACHABLE") ||
+    description.includes("ERR_CONNECTION") ||
+    description.includes("ERR_TIMED_OUT") ||
+    description.includes("ERR_NAME_RESOLUTION") ||
+    description.includes("OFFLINE")
+  ) {
+    return true;
+  }
+
+  const code = Number(errorCode);
+  // Android WebView: host lookup, connect, I/O, timeout.
+  if (code === -2 || code === -6 || code === -7 || code === -8) return true;
+  // iOS NSURLError: offline, timeout, DNS, connect, connection lost, data not allowed.
+  if (
+    code === -1009 ||
+    code === -1001 ||
+    code === -1003 ||
+    code === -1004 ||
+    code === -1005 ||
+    code === -1006 ||
+    code === -1020
+  ) {
+    return true;
+  }
+  return false;
+}
 
 async function ensureMicrophonePermission() {
   if (Platform.OS !== "android") {
@@ -57,9 +92,9 @@ export default function App() {
   const USE_LOCAL_WEB_URL = false;
   const PROD_WEB_URL = "https://www.littlekart.com";
   const LOCAL_WEB_URL = Platform.select({
-    android: "http://10.0.2.2:3000",
+    android: "http://192.168.1.4:3000",
     ios: "http://192.168.1.199:3000",
-    default: "http://192.168.1.253:3000",
+    default: "http://192.168.1.4:3000",
   });
   // Dynamic cache-buster generated once per app launch.
   const WEB_RELEASE_VERSION = useRef(`${Date.now()}`).current;
@@ -276,13 +311,14 @@ export default function App() {
     try {
       const data = JSON.parse(event?.nativeEvent?.data ?? "{}");
 
-      if (data?.type === "SHARE_APP") {
+      if (data?.type === "SHARE_APP" || data?.type === "SHARE_REFERRAL") {
         const { title, text, url } = data?.payload || {};
-        await Share.share({
-          title,
-          message: text,
-          url,
-        });
+        const message = text || url || "";
+        await Share.share(
+          Platform.OS === "ios" && url
+            ? { title: title || "Littlekart", message, url }
+            : { title: title || "Littlekart", message }
+        );
         return;
       }
 
@@ -399,7 +435,9 @@ export default function App() {
         // iOS scroll performance optimizations
         scrollEnabled={true}
         bounces={true}
-        decelerationRate="normal"
+        // "normal" is iOS-only. Android's new architecture expects a number
+        // and crashes with ClassCastException if it receives the string.
+        decelerationRate={Platform.OS === "ios" ? "normal" : 0.998}
         showsVerticalScrollIndicator={true}
         showsHorizontalScrollIndicator={false}
         directionalLockEnabled={true}
@@ -436,6 +474,34 @@ export default function App() {
         onError={(e) => {
           console.log("ERROR:", e.nativeEvent);
         }}
+        renderError={(errorDomain, errorCode, errorDesc) => {
+          const offline = isConnectionError(errorCode, errorDesc);
+          return (
+            <View style={styles.errorScreen}>
+              <Text style={styles.errorTitle}>
+                {offline ? "No internet connection" : "Couldn't open Littlekart"}
+              </Text>
+              <Text style={styles.errorMessage}>
+                {offline
+                  ? "Please check your Wi-Fi or mobile data and try again."
+                  : "Something went wrong while opening the app. Please try again."}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Try again"
+                onPress={() => {
+                  webviewRef.current?.reload();
+                }}
+                style={({ pressed }) => [
+                  styles.retryButton,
+                  pressed && styles.retryButtonPressed,
+                ]}
+              >
+                <Text style={styles.retryButtonText}>Try again</Text>
+              </Pressable>
+            </View>
+          );
+        }}
       />
     </SafeAreaView>
   );
@@ -451,5 +517,46 @@ const styles = StyleSheet.create({
   },
   webview: {
     flex: 1
+  },
+  errorScreen: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "#fff",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 32,
+  },
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#111827",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  errorMessage: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: "#4B5563",
+    textAlign: "center",
+    marginBottom: 24,
+  },
+  retryButton: {
+    backgroundColor: "#017A22",
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    minWidth: 140,
+    alignItems: "center",
+  },
+  retryButtonPressed: {
+    opacity: 0.85,
+  },
+  retryButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "700",
   },
 });
