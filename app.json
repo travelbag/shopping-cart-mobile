@@ -2,7 +2,7 @@
   "expo": {
     "name": "LittleKart",
     "slug": "shopping-cart-mobile",
-    "version": "1.0.15",
+    "version": "1.0.17",
     "orientation": "portrait",
     "icon": "./assets/Diwali_icon.png",
     "userInterfaceStyle": "light",
@@ -15,10 +15,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.littlekart.shoppingcart",
-      "buildNumber": "15",
+      "buildNumber": "16",
       "infoPlist": {
-        "CFBundleShortVersionString": "1.0.15",
-        "CFBundleVersion": "15",
+        "CFBundleShortVersionString": "1.0.17",
+        "CFBundleVersion": "16",
         "NSLocationWhenInUseUsageDescription": "We need your location to show nearby stores and delivery availability.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Location is required to detect your delivery location.",
         "NSMicrophoneUsageDescription": "LittleKart needs microphone access for voice search.",
@@ -45,14 +45,17 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.littlekart.shoppingcart",
-      "versionCode": 27,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.littlekart.shoppingcart",
+      "usesCleartextTraffic": true,
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 28,
       "permissions": [
         "INTERNET",
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS"
+        "MODIFY_AUDIO_SETTINGS",
+        "POST_NOTIFICATIONS"
       ],
       "edgeToEdgeEnabled": true
     },
@@ -63,6 +66,16 @@
       "eas": {
         "projectId": "c34c2471-e8cb-466c-b964-c4ebddf6d39b"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#F28C28",
+          "defaultChannel": "default",
+          "enableBackgroundRemoteNotifications": true
+        }
+      ]
+    ]
   }
 }
