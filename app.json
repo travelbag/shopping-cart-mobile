@@ -4,7 +4,7 @@
     "slug": "shopping-cart-mobile",
     "version": "1.0.17",
     "orientation": "portrait",
-    "icon": "./assets/Diwali_icon.png",
+    "icon": "./assets/christmas_icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -12,9 +12,14 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "scheme": "littlekart",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.littlekart.shoppingcart",
+      "associatedDomains": [
+        "applinks:www.littlekart.com",
+        "applinks:littlekart.com"
+      ],
       "buildNumber": "16",
       "infoPlist": {
         "CFBundleShortVersionString": "1.0.17",
@@ -41,14 +46,43 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/Diwali_icon.png",
+        "foregroundImage": "./assets/christmas_icon.png",
         "backgroundColor": "#ffffff"
       },
       "package": "com.littlekart.shoppingcart",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.littlekart.shoppingcart",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.littlekart.com",
+              "pathPrefix": "/invite"
+            },
+            {
+              "scheme": "https",
+              "host": "littlekart.com",
+              "pathPrefix": "/invite"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "littlekart",
+              "host": "invite"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "usesCleartextTraffic": true,
       "googleServicesFile": "./google-services.json",
-      "versionCode": 28,
+      "versionCode": 30,
       "permissions": [
         "INTERNET",
         "ACCESS_FINE_LOCATION",

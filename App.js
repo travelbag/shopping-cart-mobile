@@ -13,7 +13,7 @@ import {
   PermissionsAndroid,
 } from "react-native";
 import { WebView } from "react-native-webview";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -33,6 +33,31 @@ import {
 
 // Keep splash screen visible until app is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function inviteUrlForWebView(incoming, baseWebUrl) {
+  if (!incoming || !baseWebUrl) return null;
+  let url;
+  try {
+    url = new URL(incoming);
+  } catch (_) {
+    return null;
+  }
+
+  const protocol = url.protocol.replace(":", "").toLowerCase();
+  let path = "";
+  if (protocol === "littlekart") {
+    path = `/${url.hostname || ""}${url.pathname || ""}`.replace(/\/{2,}/g, "/");
+  } else if (protocol === "https" || protocol === "http") {
+    const host = url.hostname.toLowerCase();
+    if (host !== "www.littlekart.com" && host !== "littlekart.com") return null;
+    path = url.pathname || "/";
+  } else {
+    return null;
+  }
+
+  if (!path.startsWith("/invite")) return null;
+  return `${String(baseWebUrl).replace(/\/$/, "")}${path}${url.search || ""}`;
+}
 
 function isConnectionError(errorCode, errorDesc) {
   const description = String(errorDesc || "").toUpperCase();
@@ -98,6 +123,7 @@ async function ensureMicrophonePermission() {
 
 export default function App() {
   const webviewRef = useRef(null);
+  const [initialUrl, setInitialUrl] = useState(null);
   const navStateRef = useRef({ canGoBack: false, url: "" });
   const webviewReadyRef = useRef(false);
   const pendingNavRef = useRef(null);
@@ -112,9 +138,9 @@ export default function App() {
   const USE_LOCAL_WEB_URL = false;
   const PROD_WEB_URL = "https://www.littlekart.com";
   const LOCAL_WEB_URL = Platform.select({
-    android: "http://192.168.1.199:3000",
+    android: "http://192.168.1.7:3000",
     ios: "http://192.168.1.253:3000",
-    default: "http://192.168.1.199:3000",
+    default: "http://192.168.1.7:3000",
   });
   // Dynamic cache-buster generated once per app launch.
   const WEB_RELEASE_VERSION = useRef(`${Date.now()}`).current;
@@ -136,6 +162,35 @@ export default function App() {
   const webUrl = USE_LOCAL_WEB_URL
     ? baseWebUrl
     : appendReleaseVersion(baseWebUrl, WEB_RELEASE_VERSION);
+
+  useEffect(() => {
+    let active = true;
+    const openInvite = (incoming) => {
+      const next = inviteUrlForWebView(incoming, baseWebUrl);
+      if (!next) return;
+      if (active) setInitialUrl(next);
+      if (webviewRef.current) {
+        webviewRef.current.injectJavaScript(
+          `window.location.replace(${JSON.stringify(next)}); true;`
+        );
+      }
+    };
+
+    Linking.getInitialURL()
+      .then((url) => {
+        openInvite(url);
+        if (active) setInitialUrl((current) => current || webUrl);
+      })
+      .catch(() => {
+        if (active) setInitialUrl((current) => current || webUrl);
+      });
+
+    const subscription = Linking.addEventListener("url", ({ url }) => openInvite(url));
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [baseWebUrl, webUrl]);
   const webviewInjectedJavaScript =
     USE_LOCAL_WEB_URL || __DEV__
       ? `
@@ -335,8 +390,21 @@ export default function App() {
     navRetryTimersRef.current = [];
   }, []);
 
+  const resolvePushRoute = (nav) => {
+    const candidate = String(nav?.webPath || nav?.route || "").trim();
+    if (
+      candidate.startsWith("/") &&
+      !candidate.startsWith("//") &&
+      !candidate.includes("://") &&
+      !candidate.includes("\\")
+    ) {
+      return candidate;
+    }
+    return "/messages";
+  };
+
   const deliverNavigation = useCallback((nav) => {
-    const route = "/messages";
+    const route = resolvePushRoute(nav);
     pendingNavRef.current = { ...(nav || {}), route, webPath: route };
 
     if (!webviewRef.current) {
@@ -403,7 +471,7 @@ export default function App() {
 
       const parsed = parsePushPayload(response);
       await markNotificationHandled(id);
-      logPush("opening messages from notification", parsed?.route || parsed?.deepLink || id);
+      logPush("opening notification route", parsed?.webPath || parsed?.route || parsed?.deepLink || id);
       deliverNavigation(parsed || { route: "/messages", webPath: "/messages" });
     },
     [deliverNavigation]
@@ -643,9 +711,10 @@ export default function App() {
       {/* Status bar height respected */}
       <StatusBar style="dark" />
 
+      {initialUrl ? (
       <WebView
         ref={webviewRef}
-        source={{ uri: webUrl }}
+        source={{ uri: initialUrl }}
         style={styles.webview}
         javaScriptEnabled
         domStorageEnabled
@@ -791,6 +860,7 @@ export default function App() {
           );
         }}
       />
+      ) : null}
     </SafeAreaView>
   );
 }
